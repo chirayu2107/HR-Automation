@@ -1,40 +1,6 @@
-import { promises as fs } from "fs";
-import path from "path";
 import { randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
-
-const dataDir = path.join(process.cwd(), ".data");
-const usersFile = path.join(dataDir, "users.json");
-const templatesFile = path.join(dataDir, "templates.json");
-const emailsFile = path.join(dataDir, "scheduled_emails.json");
-const logsFile = path.join(dataDir, "activity_logs.json");
-const inboxRulesFile = path.join(dataDir, "inbox_rules.json");
-const sheetConfigsFile = path.join(dataDir, "sheet_configs.json");
-
-async function ensureDataDir() {
-  try {
-    await fs.mkdir(dataDir, { recursive: true });
-  } catch {}
-}
-
-async function readJSON(filePath: string, defaultValue: any = []) {
-  try {
-    await ensureDataDir();
-    const data = await fs.readFile(filePath, "utf-8");
-    return JSON.parse(data);
-  } catch {
-    return defaultValue;
-  }
-}
-
-async function writeJSON(filePath: string, data: any) {
-  try {
-    await ensureDataDir();
-    await fs.writeFile(filePath, JSON.stringify(data, null, 2));
-  } catch (error) {
-    console.error(`Failed to write to ${filePath}:`, error);
-  }
-}
+import { supabase } from "./supabase";
 
 export interface User {
   id: string;
@@ -81,20 +47,13 @@ export interface ActivityLog {
   created_at: string;
 }
 
-/** Inbox rule: either filter by sender → apply Gmail label,
- *  or detect keyword in subject/body → create a draft reply */
 export interface InboxRule {
   id: string;
   user_id: string;
   name: string;
-  /** "sender_label" moves emails from a sender into a Gmail label.
-   *  "keyword_draft" creates a draft reply when subject/body matches a keyword. */
   type: "sender_label" | "keyword_draft";
-  /** Sender email (for sender_label) or keyword (for keyword_draft) */
   condition: string;
-  /** Gmail label name to apply (for sender_label) */
   label_name?: string;
-  /** Template ID to use as draft body (for keyword_draft) */
   template_id?: string;
   enabled: boolean;
   matches: number;
@@ -106,20 +65,15 @@ export interface SheetTrigger {
   template_id: string;
 }
 
-/** Config for a Google Sheet that drives onboarding/offboarding emails */
 export interface SheetConfig {
   id: string;
   user_id: string;
   sheet_id: string;
   sheet_name: string;
   type: "onboarding" | "offboarding";
-  /** Column header name for the employee email */
   email_column: string;
-  /** Column header name for the employee name */
   name_column: string;
-  /** Column header name for the relevant date (joining / offboarding) */
   date_column: string;
-  /** List of day-before triggers, each with a template to send */
   triggers: SheetTrigger[];
   enabled: boolean;
   created_at: string;
@@ -133,43 +87,64 @@ export async function createUser(data: {
   password?: string;
   googleId?: string;
 }): Promise<User> {
-  const users = await readJSON(usersFile, []);
-  const id = randomUUID();
-  const now = new Date().toISOString();
+  const password_hash = data.password ? bcrypt.hashSync(data.password, 10) : undefined;
+  
+  const { data: user, error } = await supabase
+    .from("users")
+    .insert([{
+      email: data.email,
+      name: data.name,
+      password_hash,
+      google_id: data.googleId,
+    }])
+    .select()
+    .single();
 
-  const user: User = { id, email: data.email, name: data.name, created_at: now };
-  if (data.password) user.password_hash = bcrypt.hashSync(data.password, 10);
-  if (data.googleId) user.google_id = data.googleId;
-
-  users.push(user);
-  await writeJSON(usersFile, users);
-  return user;
+  if (error) throw error;
+  return user as User;
 }
 
 export async function getUserById(id: string): Promise<User | null> {
-  const users = await readJSON(usersFile, []);
-  return users.find((u: User) => u.id === id) || null;
+  const { data, error } = await supabase
+    .from("users")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) return null;
+  return data as User;
 }
 
 export async function getUserByEmail(email: string): Promise<User | null> {
-  const users = await readJSON(usersFile, []);
-  return users.find((u: User) => u.email === email) || null;
+  const { data, error } = await supabase
+    .from("users")
+    .select("*")
+    .eq("email", email)
+    .maybeSingle();
+
+  if (error) return null;
+  return data as User;
 }
 
 export async function getAllUsers(): Promise<User[]> {
-  return readJSON(usersFile, []);
+  const { data, error } = await supabase
+    .from("users")
+    .select("*");
+
+  if (error) return [];
+  return data as User[];
 }
 
 export async function updateUserGoogleToken(
   userId: string,
   refreshToken: string
 ): Promise<void> {
-  const users = await readJSON(usersFile, []);
-  const idx = users.findIndex((u: User) => u.id === userId);
-  if (idx !== -1) {
-    users[idx].google_refresh_token = refreshToken;
-    await writeJSON(usersFile, users);
-  }
+  const { error } = await supabase
+    .from("users")
+    .update({ google_refresh_token: refreshToken })
+    .eq("id", userId);
+
+  if (error) throw error;
 }
 
 // ─── Email template operations ───────────────────────────────────────────────
@@ -181,27 +156,42 @@ export async function createTemplate(
   body: string,
   variables?: string[]
 ): Promise<string> {
-  const templates = await readJSON(templatesFile, []);
-  const id = randomUUID();
-  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("templates")
+    .insert([{
+      user_id: userId,
+      name,
+      subject,
+      body,
+      variables: variables || [],
+    }])
+    .select("id")
+    .single();
 
-  templates.push({ id, user_id: userId, name, subject, body, variables: variables || [], created_at: now, updated_at: now });
-  await writeJSON(templatesFile, templates);
-  return id;
+  if (error) throw error;
+  return data.id;
 }
 
 export async function getTemplates(userId: string): Promise<EmailTemplate[]> {
-  const templates = await readJSON(templatesFile, []);
-  return templates
-    .filter((t: EmailTemplate) => t.user_id === userId)
-    .sort((a: EmailTemplate, b: EmailTemplate) =>
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
+  const { data, error } = await supabase
+    .from("templates")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) return [];
+  return data as EmailTemplate[];
 }
 
 export async function getTemplate(id: string): Promise<EmailTemplate | null> {
-  const templates = await readJSON(templatesFile, []);
-  return templates.find((t: EmailTemplate) => t.id === id) || null;
+  const { data, error } = await supabase
+    .from("templates")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) return null;
+  return data as EmailTemplate;
 }
 
 export async function updateTemplate(
@@ -211,17 +201,27 @@ export async function updateTemplate(
   body: string,
   variables?: string[]
 ): Promise<void> {
-  const templates = await readJSON(templatesFile, []);
-  const index = templates.findIndex((t: EmailTemplate) => t.id === id);
-  if (index !== -1) {
-    templates[index] = { ...templates[index], name, subject, body, variables: variables || [], updated_at: new Date().toISOString() };
-    await writeJSON(templatesFile, templates);
-  }
+  const { error } = await supabase
+    .from("templates")
+    .update({
+      name,
+      subject,
+      body,
+      variables: variables || [],
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+
+  if (error) throw error;
 }
 
 export async function deleteTemplate(id: string): Promise<void> {
-  const templates = await readJSON(templatesFile, []);
-  await writeJSON(templatesFile, templates.filter((t: EmailTemplate) => t.id !== id));
+  const { error } = await supabase
+    .from("templates")
+    .delete()
+    .eq("id", id);
+
+  if (error) throw error;
 }
 
 // ─── Scheduled email operations ──────────────────────────────────────────────
@@ -234,38 +234,46 @@ export async function scheduleEmail(
   recipientName?: string,
   variables?: Record<string, string>
 ): Promise<string> {
-  const emails = await readJSON(emailsFile, []);
-  const id = randomUUID();
-  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("scheduled_emails")
+    .insert([{
+      user_id: userId,
+      template_id: templateId,
+      recipient_email: recipientEmail,
+      recipient_name: recipientName,
+      variables: variables || {},
+      scheduled_for: scheduledFor.toISOString(),
+      status: "pending",
+    }])
+    .select("id")
+    .single();
 
-  emails.push({
-    id, user_id: userId, template_id: templateId,
-    recipient_email: recipientEmail, recipient_name: recipientName,
-    variables: variables || {},
-    scheduled_for: scheduledFor.toISOString(),
-    status: "pending", created_at: now,
-  });
-
-  await writeJSON(emailsFile, emails);
-  return id;
+  if (error) throw error;
+  return data.id;
 }
 
 export async function getScheduledEmails(userId: string): Promise<ScheduledEmail[]> {
-  const emails = await readJSON(emailsFile, []);
-  return emails
-    .filter((e: ScheduledEmail) => e.user_id === userId)
-    .sort((a: ScheduledEmail, b: ScheduledEmail) =>
-      new Date(b.scheduled_for).getTime() - new Date(a.scheduled_for).getTime()
-    )
-    .slice(0, 50);
+  const { data, error } = await supabase
+    .from("scheduled_emails")
+    .select("*")
+    .eq("user_id", userId)
+    .order("scheduled_for", { ascending: false })
+    .limit(50);
+
+  if (error) return [];
+  return data as ScheduledEmail[];
 }
 
 export async function getPendingScheduledEmails(): Promise<ScheduledEmail[]> {
-  const emails = await readJSON(emailsFile, []);
-  const now = new Date();
-  return emails.filter(
-    (e: ScheduledEmail) => e.status === "pending" && new Date(e.scheduled_for) <= now
-  );
+  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("scheduled_emails")
+    .select("*")
+    .eq("status", "pending")
+    .lte("scheduled_for", now);
+
+  if (error) return [];
+  return data as ScheduledEmail[];
 }
 
 export async function updateScheduledEmailStatus(
@@ -273,17 +281,16 @@ export async function updateScheduledEmailStatus(
   status: "pending" | "sent" | "failed",
   errorMessage?: string
 ): Promise<void> {
-  const emails = await readJSON(emailsFile, []);
-  const index = emails.findIndex((e: ScheduledEmail) => e.id === id);
-  if (index !== -1) {
-    emails[index] = {
-      ...emails[index],
-      status,
-      sent_at: status === "sent" ? new Date().toISOString() : emails[index].sent_at,
-      error_message: errorMessage || null,
-    };
-    await writeJSON(emailsFile, emails);
-  }
+  const updateData: any = { status };
+  if (status === "sent") updateData.sent_at = new Date().toISOString();
+  if (errorMessage) updateData.error_message = errorMessage;
+
+  const { error } = await supabase
+    .from("scheduled_emails")
+    .update(updateData)
+    .eq("id", id);
+
+  if (error) throw error;
 }
 
 // ─── Activity log operations ─────────────────────────────────────────────────
@@ -295,21 +302,32 @@ export async function logActivity(
   description?: string,
   status?: string
 ): Promise<string> {
-  const logs = await readJSON(logsFile, []);
-  const id = randomUUID();
-  logs.push({ id, user_id: userId, type, title, description: description || null, status: status || null, created_at: new Date().toISOString() });
-  await writeJSON(logsFile, logs);
-  return id;
+  const { data, error } = await supabase
+    .from("activity_logs")
+    .insert([{
+      user_id: userId,
+      type,
+      title,
+      description,
+      status,
+    }])
+    .select("id")
+    .single();
+
+  if (error) throw error;
+  return data.id;
 }
 
 export async function getActivityLogs(userId: string, limit = 50): Promise<ActivityLog[]> {
-  const logs = await readJSON(logsFile, []);
-  return logs
-    .filter((l: ActivityLog) => l.user_id === userId)
-    .sort((a: ActivityLog, b: ActivityLog) =>
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    )
-    .slice(0, limit);
+  const { data, error } = await supabase
+    .from("activity_logs")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) return [];
+  return data as ActivityLog[];
 }
 
 // ─── Inbox rule operations ───────────────────────────────────────────────────
@@ -318,26 +336,29 @@ export async function createInboxRule(
   userId: string,
   data: Omit<InboxRule, "id" | "user_id" | "matches" | "created_at">
 ): Promise<InboxRule> {
-  const rules = await readJSON(inboxRulesFile, []);
-  const rule: InboxRule = {
-    id: randomUUID(),
-    user_id: userId,
-    matches: 0,
-    created_at: new Date().toISOString(),
-    ...data,
-  };
-  rules.push(rule);
-  await writeJSON(inboxRulesFile, rules);
-  return rule;
+  const { data: rule, error } = await supabase
+    .from("inbox_rules")
+    .insert([{
+      user_id: userId,
+      ...data,
+      matches: 0,
+    }])
+    .select()
+    .single();
+
+  if (error) throw error;
+  return rule as InboxRule;
 }
 
 export async function getInboxRules(userId: string): Promise<InboxRule[]> {
-  const rules = await readJSON(inboxRulesFile, []);
-  return rules
-    .filter((r: InboxRule) => r.user_id === userId)
-    .sort((a: InboxRule, b: InboxRule) =>
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
+  const { data, error } = await supabase
+    .from("inbox_rules")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) return [];
+  return data as InboxRule[];
 }
 
 export async function updateInboxRule(
@@ -345,26 +366,42 @@ export async function updateInboxRule(
   userId: string,
   data: Partial<InboxRule>
 ): Promise<void> {
-  const rules = await readJSON(inboxRulesFile, []);
-  const idx = rules.findIndex((r: InboxRule) => r.id === id && r.user_id === userId);
-  if (idx !== -1) {
-    rules[idx] = { ...rules[idx], ...data };
-    await writeJSON(inboxRulesFile, rules);
-  }
+  const { error } = await supabase
+    .from("inbox_rules")
+    .update(data)
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) throw error;
 }
 
 export async function incrementRuleMatches(id: string): Promise<void> {
-  const rules = await readJSON(inboxRulesFile, []);
-  const idx = rules.findIndex((r: InboxRule) => r.id === id);
-  if (idx !== -1) {
-    rules[idx].matches = (rules[idx].matches || 0) + 1;
-    await writeJSON(inboxRulesFile, rules);
+  // Use a Postgres function or a simple update for now
+  // For production, a RPC call would be better to avoid race conditions:
+  // await supabase.rpc('increment_rule_matches', { rule_id: id });
+  
+  const { data: currentRule } = await supabase
+    .from("inbox_rules")
+    .select("matches")
+    .eq("id", id)
+    .single();
+
+  if (currentRule) {
+    await supabase
+      .from("inbox_rules")
+      .update({ matches: (currentRule.matches || 0) + 1 })
+      .eq("id", id);
   }
 }
 
 export async function deleteInboxRule(id: string, userId: string): Promise<void> {
-  const rules = await readJSON(inboxRulesFile, []);
-  await writeJSON(inboxRulesFile, rules.filter((r: InboxRule) => !(r.id === id && r.user_id === userId)));
+  const { error } = await supabase
+    .from("inbox_rules")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) throw error;
 }
 
 // ─── Sheet config operations ─────────────────────────────────────────────────
@@ -373,25 +410,36 @@ export async function createSheetConfig(
   userId: string,
   data: Omit<SheetConfig, "id" | "user_id" | "created_at">
 ): Promise<SheetConfig> {
-  const configs = await readJSON(sheetConfigsFile, []);
-  const config: SheetConfig = {
-    id: randomUUID(),
-    user_id: userId,
-    created_at: new Date().toISOString(),
-    ...data,
-  };
-  configs.push(config);
-  await writeJSON(sheetConfigsFile, configs);
-  return config;
+  const { data: config, error } = await supabase
+    .from("sheet_configs")
+    .insert([{
+      user_id: userId,
+      ...data,
+    }])
+    .select()
+    .single();
+
+  if (error) throw error;
+  return config as SheetConfig;
 }
 
 export async function getSheetConfigs(userId: string): Promise<SheetConfig[]> {
-  const configs = await readJSON(sheetConfigsFile, []);
-  return configs.filter((c: SheetConfig) => c.user_id === userId);
+  const { data, error } = await supabase
+    .from("sheet_configs")
+    .select("*")
+    .eq("user_id", userId);
+
+  if (error) return [];
+  return data as SheetConfig[];
 }
 
 export async function getAllSheetConfigs(): Promise<SheetConfig[]> {
-  return readJSON(sheetConfigsFile, []);
+  const { data, error } = await supabase
+    .from("sheet_configs")
+    .select("*");
+
+  if (error) return [];
+  return data as SheetConfig[];
 }
 
 export async function updateSheetConfig(
@@ -399,15 +447,21 @@ export async function updateSheetConfig(
   userId: string,
   data: Partial<SheetConfig>
 ): Promise<void> {
-  const configs = await readJSON(sheetConfigsFile, []);
-  const idx = configs.findIndex((c: SheetConfig) => c.id === id && c.user_id === userId);
-  if (idx !== -1) {
-    configs[idx] = { ...configs[idx], ...data };
-    await writeJSON(sheetConfigsFile, configs);
-  }
+  const { error } = await supabase
+    .from("sheet_configs")
+    .update(data)
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) throw error;
 }
 
 export async function deleteSheetConfig(id: string, userId: string): Promise<void> {
-  const configs = await readJSON(sheetConfigsFile, []);
-  await writeJSON(sheetConfigsFile, configs.filter((c: SheetConfig) => !(c.id === id && c.user_id === userId)));
+  const { error } = await supabase
+    .from("sheet_configs")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) throw error;
 }
