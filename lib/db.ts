@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
-import { supabase } from "./supabase";
+import { supabaseAdmin as supabase } from "./supabase";
 
 export interface User {
   id: string;
