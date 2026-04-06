@@ -88,12 +88,20 @@ export const authConfig: NextAuthOptions = {
     async jwt({ token, user, account }) {
       if (user) {
         token.id = user.id;
+        token.email = user.email;
       }
       if (account?.provider === "google") {
         token.accessToken = account.access_token;
         token.refreshToken = account.refresh_token;
         token.accessTokenExpires = account.expires_at ? account.expires_at * 1000 : undefined;
       }
+      
+      // Safety check: If we have an email but no ID, fetch it from DB
+      if (token.email && !token.id) {
+        const dbUser = await getUserByEmail(token.email);
+        if (dbUser) token.id = dbUser.id;
+      }
+      
       return token;
     },
     async session({ session, token }) {

@@ -87,21 +87,31 @@ export async function createUser(data: {
   password?: string;
   googleId?: string;
 }): Promise<User> {
-  const password_hash = data.password ? bcrypt.hashSync(data.password, 10) : undefined;
-  
-  const { data: user, error } = await supabase
-    .from("users")
-    .insert([{
-      email: data.email,
-      name: data.name,
-      password_hash,
-      google_id: data.googleId,
-    }])
-    .select()
-    .single();
+  try {
+    const password_hash = data.password ? bcrypt.hashSync(data.password, 10) : undefined;
+    
+    // Attempt to insert the user, generating a new UUID if none is provided
+    const { data: user, error } = await supabase
+      .from("users")
+      .insert([{
+        id: randomUUID(), // Generate a unique ID upfront to be safe
+        email: data.email,
+        name: data.name,
+        password_hash,
+        google_id: data.googleId,
+      }])
+      .select()
+      .single();
 
-  if (error) throw error;
-  return user as User;
+    if (error) {
+      console.error("DB Error in createUser:", error);
+      throw error;
+    }
+    return user as User;
+  } catch (err) {
+    console.error("Critical error in createUser:", err);
+    throw err;
+  }
 }
 
 export async function getUserById(id: string): Promise<User | null> {
@@ -111,7 +121,10 @@ export async function getUserById(id: string): Promise<User | null> {
     .eq("id", id)
     .maybeSingle();
 
-  if (error) return null;
+  if (error) {
+    console.error("DB Error in getUserById:", error);
+    return null;
+  }
   return data as User;
 }
 
@@ -122,7 +135,10 @@ export async function getUserByEmail(email: string): Promise<User | null> {
     .eq("email", email)
     .maybeSingle();
 
-  if (error) return null;
+  if (error) {
+    console.error("DB Error in getUserByEmail:", error);
+    return null;
+  }
   return data as User;
 }
 
@@ -131,7 +147,10 @@ export async function getAllUsers(): Promise<User[]> {
     .from("users")
     .select("*");
 
-  if (error) return [];
+  if (error) {
+    console.error("DB Error in getAllUsers:", error);
+    return [];
+  }
   return data as User[];
 }
 
@@ -144,7 +163,10 @@ export async function updateUserGoogleToken(
     .update({ google_refresh_token: refreshToken })
     .eq("id", userId);
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in updateUserGoogleToken:", error);
+    throw error;
+  }
 }
 
 // ─── Email template operations ───────────────────────────────────────────────
@@ -168,7 +190,10 @@ export async function createTemplate(
     .select("id")
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in createTemplate:", error);
+    throw error;
+  }
   return data.id;
 }
 
@@ -179,7 +204,10 @@ export async function getTemplates(userId: string): Promise<EmailTemplate[]> {
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
 
-  if (error) return [];
+  if (error) {
+    console.error("DB Error in getTemplates:", error);
+    return [];
+  }
   return data as EmailTemplate[];
 }
 
@@ -190,7 +218,10 @@ export async function getTemplate(id: string): Promise<EmailTemplate | null> {
     .eq("id", id)
     .maybeSingle();
 
-  if (error) return null;
+  if (error) {
+    console.error("DB Error in getTemplate:", error);
+    return null;
+  }
   return data as EmailTemplate;
 }
 
@@ -212,7 +243,10 @@ export async function updateTemplate(
     })
     .eq("id", id);
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in updateTemplate:", error);
+    throw error;
+  }
 }
 
 export async function deleteTemplate(id: string): Promise<void> {
@@ -221,7 +255,10 @@ export async function deleteTemplate(id: string): Promise<void> {
     .delete()
     .eq("id", id);
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in deleteTemplate:", error);
+    throw error;
+  }
 }
 
 // ─── Scheduled email operations ──────────────────────────────────────────────
@@ -248,7 +285,10 @@ export async function scheduleEmail(
     .select("id")
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in scheduleEmail:", error);
+    throw error;
+  }
   return data.id;
 }
 
@@ -260,7 +300,10 @@ export async function getScheduledEmails(userId: string): Promise<ScheduledEmail
     .order("scheduled_for", { ascending: false })
     .limit(50);
 
-  if (error) return [];
+  if (error) {
+    console.error("DB Error in getScheduledEmails:", error);
+    return [];
+  }
   return data as ScheduledEmail[];
 }
 
@@ -272,7 +315,10 @@ export async function getPendingScheduledEmails(): Promise<ScheduledEmail[]> {
     .eq("status", "pending")
     .lte("scheduled_for", now);
 
-  if (error) return [];
+  if (error) {
+    console.error("DB Error in getPendingScheduledEmails:", error);
+    return [];
+  }
   return data as ScheduledEmail[];
 }
 
@@ -290,7 +336,10 @@ export async function updateScheduledEmailStatus(
     .update(updateData)
     .eq("id", id);
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in updateScheduledEmailStatus:", error);
+    throw error;
+  }
 }
 
 // ─── Activity log operations ─────────────────────────────────────────────────
@@ -314,7 +363,10 @@ export async function logActivity(
     .select("id")
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in logActivity:", error);
+    throw error;
+  }
   return data.id;
 }
 
@@ -326,7 +378,10 @@ export async function getActivityLogs(userId: string, limit = 50): Promise<Activ
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  if (error) return [];
+  if (error) {
+    console.error("DB Error in getActivityLogs:", error);
+    return [];
+  }
   return data as ActivityLog[];
 }
 
@@ -336,18 +391,27 @@ export async function createInboxRule(
   userId: string,
   data: Omit<InboxRule, "id" | "user_id" | "matches" | "created_at">
 ): Promise<InboxRule> {
-  const { data: rule, error } = await supabase
-    .from("inbox_rules")
-    .insert([{
-      user_id: userId,
-      ...data,
-      matches: 0,
-    }])
-    .select()
-    .single();
+  try {
+    const { data: rule, error } = await supabase
+      .from("inbox_rules")
+      .insert([{
+        user_id: userId,
+        ...data,
+        matches: 0,
+      }])
+      .select()
+      .single();
 
-  if (error) throw error;
-  return rule as InboxRule;
+    if (error) {
+      console.error("DB Error in createInboxRule:", error);
+      console.error("Attempted with userId:", userId);
+      throw error;
+    }
+    return rule as InboxRule;
+  } catch (err) {
+    console.error("Critical error in createInboxRule:", err);
+    throw err;
+  }
 }
 
 export async function getInboxRules(userId: string): Promise<InboxRule[]> {
@@ -357,7 +421,10 @@ export async function getInboxRules(userId: string): Promise<InboxRule[]> {
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
 
-  if (error) return [];
+  if (error) {
+    console.error("DB Error in getInboxRules:", error);
+    return [];
+  }
   return data as InboxRule[];
 }
 
@@ -372,25 +439,31 @@ export async function updateInboxRule(
     .eq("id", id)
     .eq("user_id", userId);
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in updateInboxRule:", error);
+    throw error;
+  }
 }
 
 export async function incrementRuleMatches(id: string): Promise<void> {
-  // Use a Postgres function or a simple update for now
-  // For production, a RPC call would be better to avoid race conditions:
-  // await supabase.rpc('increment_rule_matches', { rule_id: id });
-  
-  const { data: currentRule } = await supabase
-    .from("inbox_rules")
-    .select("matches")
-    .eq("id", id)
-    .single();
-
-  if (currentRule) {
-    await supabase
+  try {
+    const { data: currentRule, error: fetchError } = await supabase
       .from("inbox_rules")
-      .update({ matches: (currentRule.matches || 0) + 1 })
-      .eq("id", id);
+      .select("matches")
+      .eq("id", id)
+      .single();
+
+    if (fetchError) throw fetchError;
+
+    if (currentRule) {
+      const { error: updateError } = await supabase
+        .from("inbox_rules")
+        .update({ matches: (currentRule.matches || 0) + 1 })
+        .eq("id", id);
+      if (updateError) throw updateError;
+    }
+  } catch (err) {
+    console.error("DB Error in incrementRuleMatches:", err);
   }
 }
 
@@ -401,7 +474,10 @@ export async function deleteInboxRule(id: string, userId: string): Promise<void>
     .eq("id", id)
     .eq("user_id", userId);
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in deleteInboxRule:", error);
+    throw error;
+  }
 }
 
 // ─── Sheet config operations ─────────────────────────────────────────────────
@@ -419,7 +495,10 @@ export async function createSheetConfig(
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in createSheetConfig:", error);
+    throw error;
+  }
   return config as SheetConfig;
 }
 
@@ -429,7 +508,10 @@ export async function getSheetConfigs(userId: string): Promise<SheetConfig[]> {
     .select("*")
     .eq("user_id", userId);
 
-  if (error) return [];
+  if (error) {
+    console.error("DB Error in getSheetConfigs:", error);
+    return [];
+  }
   return data as SheetConfig[];
 }
 
@@ -438,7 +520,10 @@ export async function getAllSheetConfigs(): Promise<SheetConfig[]> {
     .from("sheet_configs")
     .select("*");
 
-  if (error) return [];
+  if (error) {
+    console.error("DB Error in getAllSheetConfigs:", error);
+    return [];
+  }
   return data as SheetConfig[];
 }
 
@@ -453,7 +538,10 @@ export async function updateSheetConfig(
     .eq("id", id)
     .eq("user_id", userId);
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in updateSheetConfig:", error);
+    throw error;
+  }
 }
 
 export async function deleteSheetConfig(id: string, userId: string): Promise<void> {
@@ -463,5 +551,8 @@ export async function deleteSheetConfig(id: string, userId: string): Promise<voi
     .eq("id", id)
     .eq("user_id", userId);
 
-  if (error) throw error;
+  if (error) {
+    console.error("DB Error in deleteSheetConfig:", error);
+    throw error;
+  }
 }
