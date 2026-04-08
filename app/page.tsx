@@ -99,7 +99,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-border/40 mt-20 py-8">
         <div className="max-w-6xl mx-auto px-4 md:px-8 text-center text-sm text-muted-foreground">
-          <p>© 2024 HR Automation Suite. All rights reserved.</p>
+          <p>© 2026 HR Automation Suite. All rights reserved.</p>
         </div>
       </footer>
     </div>
