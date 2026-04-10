@@ -67,37 +67,49 @@ export const authConfig: NextAuthOptions = {
   callbacks: {
     async signIn({ user, account, profile }) {
       try {
-        let dbUser = await getUserByEmail(user.email!);
+        if (!user.email) return false;
+        
+        let dbUser = await getUserByEmail(user.email);
 
         if (!dbUser) {
           dbUser = await createUser({
-            email: user.email!,
+            email: user.email,
             name: user.name || "",
             googleId: account?.provider === "google" ? (profile as any)?.sub : undefined,
           });
         }
+        
         if (account?.provider === "google" && account.refresh_token) {
           await updateUserGoogleToken(dbUser.id, account.refresh_token);
         }
+        
+        // Store the DB user ID in the user object so it's available in the JWT callback
+        (user as any).id = dbUser.id;
+        
         return true;
       } catch (error) {
         console.error("Sign in error:", error);
-        return true;
+        // Important: Return false if we couldn't create/fetch the DB user
+        // This prevents the user from being "logged in" with a broken session
+        return false; 
       }
     },
     async jwt({ token, user, account }) {
+      // If user is present, this is a sign in.
+      // We've already set user.id to the DB ID in the signIn callback.
       if (user) {
         token.id = user.id;
         token.email = user.email;
       }
+      
       if (account?.provider === "google") {
         token.accessToken = account.access_token;
         token.refreshToken = account.refresh_token;
         token.accessTokenExpires = account.expires_at ? account.expires_at * 1000 : undefined;
       }
       
-      // Safety check: If we have an email but no ID, fetch it from DB
-      if (token.email && !token.id) {
+      // Safety check: If for some reason token.id is not a UUID (or missing), attempt to fix it
+      if (token.email && (!token.id || (typeof token.id === 'string' && !token.id.includes('-') && token.id.length > 20))) {
         const dbUser = await getUserByEmail(token.email);
         if (dbUser) token.id = dbUser.id;
       }
