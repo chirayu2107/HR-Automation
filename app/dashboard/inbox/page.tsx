@@ -192,7 +192,7 @@ export default function InboxAutomationPage() {
                 <div className="space-y-1">
                   <label className="text-sm font-medium">Rule Name</label>
                   <Input
-                    placeholder="e.g., Sagar Pandey folder"
+                    placeholder="e.g., Support Folder"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   />
@@ -227,8 +227,8 @@ export default function InboxAutomationPage() {
                   <Input
                     placeholder={
                       formData.type === "sender_label"
-                        ? "e.g., sagar.pandey@lenskart.com"
-                        : "e.g., covid certificate"
+                        ? "e.g., contact@acme.com"
+                        : "e.g., invoice reservation"
                     }
                     value={formData.condition}
                     onChange={(e) => setFormData({ ...formData, condition: e.target.value })}
@@ -239,7 +239,7 @@ export default function InboxAutomationPage() {
                   <div className="space-y-1">
                     <label className="text-sm font-medium">Gmail Label / Folder Name</label>
                     <Input
-                      placeholder="e.g., Sagar Pandey"
+                      placeholder="e.g., Client Success"
                       value={formData.label_name}
                       onChange={(e) => setFormData({ ...formData, label_name: e.target.value })}
                     />
@@ -365,8 +365,8 @@ export default function InboxAutomationPage() {
               Create rules to auto-label emails by sender or draft replies for keywords.
             </p>
             <p className="text-sm text-muted-foreground">
-              Examples: move emails from <code>sagar.pandey@lenskart.com</code> to "Sagar Pandey" label,
-              or auto-draft a reply when an email mentions "covid certificate".
+              Examples: move emails from <code>contact@acme.com</code> to "Partners" label,
+              or auto-draft a reply when an email mentions "onboarding request".
             </p>
           </Card>
         )}

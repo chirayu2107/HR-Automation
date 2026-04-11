@@ -62,22 +62,6 @@ export function Dock() {
             </Tooltip>
           );
         })}
-        
-        <div className="w-px h-6 bg-border mx-2" />
-        
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Link
-              href="/dashboard/profile"
-              className="dock-item text-foreground/60 hover:text-foreground"
-            >
-              <User size={20} strokeWidth={1.5} />
-            </Link>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="glass-panel border-white/10 text-xs px-3 py-1.5 rounded-xl mb-2">
-            Profile
-          </TooltipContent>
-        </Tooltip>
       </div>
     </TooltipProvider>
   );

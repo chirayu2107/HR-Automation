@@ -134,7 +134,7 @@ export default function DashboardPage() {
                       boxShadow: '0 10px 30px rgba(0,0,0,0.1)'
                     }}
                   />
-                  <Bar dataKey="value" fill="oklch(var(--primary))" radius={[12, 12, 12, 12]} barSize={40} />
+                  <Bar dataKey="value" fill="#3b82f6" radius={[12, 12, 12, 12]} barSize={40} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
