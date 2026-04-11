@@ -67,19 +67,19 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Dashboard</h1>
-          <p className="text-muted-foreground mt-1">
-            Welcome back, {session?.user?.name || session?.user?.email}
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-4">
+        <div className="space-y-1">
+          <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-glow">Overview</h1>
+          <p className="text-lg text-foreground/40 font-medium tracking-tight">
+            Welcome back, <span className="text-foreground">{session?.user?.name || session?.user?.email?.split('@')[0]}</span>.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-3">
           <Link href="/dashboard/templates">
-            <Button variant="outline">View Templates</Button>
+            <Button variant="outline" className="h-12 border-white/10">Manage Templates</Button>
           </Link>
           <Link href="/dashboard/inbox">
-            <Button>New Automation</Button>
+            <Button className="h-12 px-8 shadow-xl">New Automation</Button>
           </Link>
         </div>
       </div>
@@ -102,64 +102,85 @@ export default function DashboardPage() {
       )}
 
       {/* Charts + Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2">
-          <Card className="p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold">Automation Overview</h2>
-              <Badge variant="secondary">Live</Badge>
+          <Card className="glass-card p-8 h-full">
+            <div className="flex items-center justify-between mb-8">
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold tracking-tight">Analytics</h2>
+                <p className="text-sm text-foreground/40">Performance across all systems</p>
+              </div>
+              <Badge variant="secondary" className="bg-primary/5 text-primary border-primary/10">Live</Badge>
             </div>
             {stats && chartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={280}>
+              <ResponsiveContainer width="100%" height={320}>
                 <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" />
-                  <YAxis allowDecimals={false} />
-                  <Tooltip />
-                  <Bar dataKey="value" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                  <XAxis 
+                    dataKey="name" 
+                    axisLine={false} 
+                    tickLine={false} 
+                    tick={{ fill: 'currentColor', opacity: 0.4, fontSize: 12 }} 
+                  />
+                  <YAxis 
+                    hide 
+                  />
+                  <Tooltip 
+                    cursor={{ fill: 'oklch(var(--primary) / 0.05)' }}
+                    contentStyle={{ 
+                      backgroundColor: 'oklch(var(--card))', 
+                      borderRadius: '1rem', 
+                      border: '1px solid oklch(var(--border))',
+                      backdropFilter: 'blur(20px)',
+                      boxShadow: '0 10px 30px rgba(0,0,0,0.1)'
+                    }}
+                  />
+                  <Bar dataKey="value" fill="oklch(var(--primary))" radius={[12, 12, 12, 12]} barSize={40} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-[280px] flex flex-col items-center justify-center text-muted-foreground gap-3">
-                <Zap size={40} />
-                <p className="text-sm">No activity yet — create templates and rules to get started</p>
-                <Link href="/dashboard/templates">
-                  <Button size="sm">Create First Template</Button>
-                </Link>
+              <div className="h-[320px] flex flex-col items-center justify-center text-muted-foreground gap-4">
+                <div className="w-16 h-16 rounded-3xl bg-primary/5 flex items-center justify-center">
+                  <Zap size={32} className="text-primary/40" />
+                </div>
+                <div className="text-center space-y-1">
+                  <p className="font-semibold text-foreground">No data available</p>
+                  <p className="text-sm max-w-[200px]">Create rules and templates to see your automation growth</p>
+                </div>
               </div>
             )}
           </Card>
         </div>
 
         <div>
-          <Card className="p-6 h-full">
-            <h2 className="text-lg font-semibold mb-4">Recent Activity</h2>
+          <Card className="glass-card p-8 h-full">
+            <h2 className="text-xl font-bold tracking-tight mb-6">Recent Events</h2>
             {stats?.recentLogs.length ? (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {stats.recentLogs.map((log) => (
-                  <div key={log.id} className="flex items-start gap-3 p-2 rounded-lg hover:bg-muted/50">
-                    <div className="p-1.5 bg-primary/10 rounded-lg mt-0.5 shrink-0">
+                  <div key={log.id} className="flex items-center gap-4 group transition-all">
+                    <div className="w-10 h-10 rounded-2xl bg-primary/5 flex items-center justify-center shrink-0 group-hover:bg-primary/10 group-hover:scale-110 transition-all">
                       {log.type.includes("email") || log.type.includes("sent")
-                        ? <Mail size={14} className="text-primary" />
+                        ? <Mail size={16} className="text-primary" />
                         : log.type.includes("sheet")
-                        ? <Sheet size={14} className="text-primary" />
-                        : <Clock size={14} className="text-primary" />}
+                        ? <Sheet size={16} className="text-primary" />
+                        : <Clock size={16} className="text-primary" />}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{log.title}</p>
-                      <p className="text-xs text-muted-foreground">{timeAgo(log.created_at)}</p>
+                      <p className="text-sm font-semibold truncate group-hover:text-primary transition-colors">{log.title}</p>
+                      <p className="text-[10px] uppercase tracking-wider font-bold text-foreground/30">{timeAgo(log.created_at)}</p>
                     </div>
-                    {log.status === "success" && <CheckCircle size={14} className="text-green-600 mt-1 shrink-0" />}
                   </div>
                 ))}
-                <Link href="/dashboard/logs" className="block text-center text-xs text-primary hover:underline pt-2">
-                  View all activity →
+                <Link href="/dashboard/logs" className="block text-center text-xs font-bold text-primary pt-4 hover:scale-105 transition-transform">
+                  View full history
                 </Link>
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center h-48 text-muted-foreground text-sm text-center gap-2">
-                <Clock size={32} />
-                <p>No activity yet</p>
+              <div className="flex flex-col items-center justify-center h-64 text-muted-foreground text-sm text-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-foreground/5 flex items-center justify-center">
+                  <Clock size={24} className="opacity-20" />
+                </div>
+                <p className="font-medium">All quiet for now</p>
               </div>
             )}
           </Card>
@@ -167,17 +188,17 @@ export default function DashboardPage() {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Link href="/dashboard/inbox">
-          <Card className="p-6 border-dashed border-primary/30 hover:border-primary/60 hover:shadow-md transition-all cursor-pointer">
-            <div className="flex items-center gap-4">
-              <div className="p-3 bg-primary/10 rounded-lg">
-                <Mail size={24} className="text-primary" />
+          <Card className="glass-card p-8 border-dashed border-primary/20 hover:border-primary/40 hover:scale-105 transition-all cursor-pointer group">
+            <div className="flex items-center gap-6">
+              <div className="w-16 h-16 rounded-3xl bg-primary/10 flex items-center justify-center group-hover:scale-110 group-hover:rotate-3 transition-all shadow-lg shadow-primary/5">
+                <Mail size={32} className="text-primary" />
               </div>
-              <div>
-                <h3 className="font-semibold">Inbox Rules</h3>
-                <p className="text-sm text-muted-foreground">
-                  {stats ? `${stats.activeRules} active rule${stats.activeRules !== 1 ? "s" : ""}` : "Auto-label & draft replies"}
+              <div className="space-y-1">
+                <h3 className="text-xl font-bold tracking-tight">Rules</h3>
+                <p className="text-sm text-foreground/40 font-medium leading-tight">
+                  {stats ? `${stats.activeRules} active rules` : "Auto-label & draft replies"}
                 </p>
               </div>
             </div>
@@ -185,15 +206,15 @@ export default function DashboardPage() {
         </Link>
 
         <Link href="/dashboard/sheets">
-          <Card className="p-6 border-dashed border-primary/30 hover:border-primary/60 hover:shadow-md transition-all cursor-pointer">
-            <div className="flex items-center gap-4">
-              <div className="p-3 bg-primary/10 rounded-lg">
-                <Sheet size={24} className="text-primary" />
+          <Card className="glass-card p-8 border-dashed border-primary/20 hover:border-primary/40 hover:scale-105 transition-all cursor-pointer group">
+            <div className="flex items-center gap-6">
+              <div className="w-16 h-16 rounded-3xl bg-primary/10 flex items-center justify-center group-hover:scale-110 group-hover:rotate-3 transition-all shadow-lg shadow-primary/5">
+                <Sheet size={32} className="text-primary" />
               </div>
-              <div>
-                <h3 className="font-semibold">Sheet Automations</h3>
-                <p className="text-sm text-muted-foreground">
-                  {stats ? `${stats.connectedSheets} sheet${stats.connectedSheets !== 1 ? "s" : ""} connected` : "Onboarding & offboarding"}
+              <div className="space-y-1">
+                <h3 className="text-xl font-bold tracking-tight">Sheets</h3>
+                <p className="text-sm text-foreground/40 font-medium leading-tight">
+                  {stats ? `${stats.connectedSheets} sheets connected` : "Onboarding & offboarding"}
                 </p>
               </div>
             </div>
@@ -201,15 +222,15 @@ export default function DashboardPage() {
         </Link>
 
         <Link href="/dashboard/templates">
-          <Card className="p-6 border-dashed border-primary/30 hover:border-primary/60 hover:shadow-md transition-all cursor-pointer">
-            <div className="flex items-center gap-4">
-              <div className="p-3 bg-primary/10 rounded-lg">
-                <Zap size={24} className="text-primary" />
+          <Card className="glass-card p-8 border-dashed border-primary/20 hover:border-primary/40 hover:scale-105 transition-all cursor-pointer group">
+            <div className="flex items-center gap-6">
+              <div className="w-16 h-16 rounded-3xl bg-primary/10 flex items-center justify-center group-hover:scale-110 group-hover:rotate-3 transition-all shadow-lg shadow-primary/5">
+                <Zap size={32} className="text-primary" />
               </div>
-              <div>
-                <h3 className="font-semibold">Email Templates</h3>
-                <p className="text-sm text-muted-foreground">
-                  {stats ? `${stats.activeTemplates} template${stats.activeTemplates !== 1 ? "s" : ""}` : "Reusable email drafts"}
+              <div className="space-y-1">
+                <h3 className="text-xl font-bold tracking-tight">Templates</h3>
+                <p className="text-sm text-foreground/40 font-medium leading-tight">
+                  {stats ? `${stats.activeTemplates} templates ready` : "Reusable email drafts"}
                 </p>
               </div>
             </div>

@@ -181,19 +181,19 @@ export default function TemplatesPage() {
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-12">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Email Templates</h1>
-          <p className="text-muted-foreground mt-1">
-            Create and manage email templates with variable support
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-4">
+        <div className="space-y-1">
+          <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-glow">Templates</h1>
+          <p className="text-lg text-foreground/40 font-medium tracking-tight">
+            Create and manage email templates with <span className="text-foreground">dynamic variables</span>.
           </p>
         </div>
         <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) { setEditingId(null); setFormData(EMPTY_FORM); } }}>
           <DialogTrigger asChild>
-            <Button>
-              <Plus size={16} className="mr-2" />
+            <Button className="h-12 px-8 shadow-xl">
+              <Plus size={18} strokeWidth={2.5} className="mr-2" />
               New Template
             </Button>
           </DialogTrigger>

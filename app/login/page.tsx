@@ -67,107 +67,98 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen flex items-center justify-center p-4 selection:bg-primary/30">
+      <div className="w-full max-w-md animate-in fade-in slide-in-from-bottom-8 duration-1000">
         {/* Logo */}
-        <div className="flex justify-center mb-8">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-primary rounded-lg">
-              <Zap className="text-primary-foreground" size={24} />
+        <div className="flex justify-center mb-10">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center shadow-2xl shadow-primary/40 rotate-3">
+              <Zap className="text-primary-foreground" size={28} strokeWidth={2.5} />
             </div>
             <div>
-              <h1 className="text-2xl font-bold">HR Auto</h1>
-              <p className="text-xs text-muted-foreground">Automation Suite</p>
+              <h1 className="text-3xl font-bold tracking-tight text-glow">HR Auto</h1>
+              <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-foreground/40">Automation Suite</p>
             </div>
           </div>
         </div>
 
-        <Card className="p-8 border shadow-lg">
-          <div className="mb-8">
-            <h2 className="text-2xl font-bold mb-2">
-              {isLogin ? "Welcome Back" : "Create Account"}
+        <Card className="glass-card p-10 border-white/10 shadow-3xl">
+          <div className="mb-10 text-center">
+            <h2 className="text-3xl font-bold mb-2 tracking-tight">
+              {isLogin ? "Welcome Back" : "Identity"}
             </h2>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm font-medium text-foreground/40">
               {isLogin
-                ? "Sign in to your HR automation dashboard"
-                : "Set up your HR automation account"}
+                ? "Access your professional suite"
+                : "Create your automated workstation"}
             </p>
           </div>
 
-          <form onSubmit={handleCredentialsAuth} className="space-y-4">
+          <form onSubmit={handleCredentialsAuth} className="space-y-5">
             {!isLogin && (
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="name">Full Name</FieldLabel>
-                  <Input
-                    id="name"
-                    placeholder="John Doe"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required={!isLogin}
-                    disabled={loading}
-                  />
-                </Field>
-              </FieldGroup>
+              <div className="space-y-2">
+                <Input
+                  id="name"
+                  placeholder="Full Name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required={!isLogin}
+                  disabled={loading}
+                />
+              </div>
             )}
 
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="email">Email</FieldLabel>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  disabled={loading}
-                />
-              </Field>
-            </FieldGroup>
+            <div className="space-y-2">
+              <Input
+                id="email"
+                type="email"
+                placeholder="Email Address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                disabled={loading}
+              />
+            </div>
 
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="password">Password</FieldLabel>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  disabled={loading}
-                />
-              </Field>
-            </FieldGroup>
+            <div className="space-y-2">
+              <Input
+                id="password"
+                type="password"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                disabled={loading}
+              />
+            </div>
 
             <Button
               type="submit"
-              className="w-full"
+              className="w-full h-12 text-base shadow-2xl"
               disabled={loading}
             >
-              {loading ? "Please wait..." : isLogin ? "Sign In" : "Create Account"}
+              {loading ? "Authenticating..." : isLogin ? "Sign In" : "Register"}
             </Button>
           </form>
 
-          <div className="relative my-6">
+          <div className="relative my-8">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border"></div>
+              <div className="w-full border-t border-white/10"></div>
             </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground">Or</span>
+            <div className="relative flex justify-center text-[10px] uppercase tracking-widest font-bold">
+              <span className="bg-transparent px-4 text-foreground/30 backdrop-blur-sm">OR</span>
             </div>
           </div>
 
           <Button
             type="button"
             variant="outline"
-            className="w-full"
+            className="w-full h-12 text-sm border-white/10 bg-white/5"
             onClick={handleGoogleAuth}
             disabled={loading}
           >
             <svg
-              className="w-4 h-4 mr-2"
+              className="w-4 h-4 mr-3"
               viewBox="0 0 24 24"
               fill="currentColor"
             >
@@ -179,9 +170,9 @@ export default function LoginPage() {
             Continue with Google
           </Button>
 
-          <div className="text-center mt-6">
-            <p className="text-sm text-muted-foreground">
-              {isLogin ? "Don't have an account?" : "Already have an account?"}
+          <div className="text-center mt-8">
+            <p className="text-xs font-medium text-foreground/40">
+              {isLogin ? "New to the suite?" : "Already a member?"}
               <button
                 type="button"
                 onClick={() => {
@@ -190,17 +181,13 @@ export default function LoginPage() {
                   setPassword("");
                   setName("");
                 }}
-                className="ml-1 text-primary hover:underline font-medium"
+                className="ml-2 text-primary hover:text-primary/80 transition-colors underline-offset-4 hover:underline font-bold"
               >
-                {isLogin ? "Sign up" : "Sign in"}
+                {isLogin ? "Create workspace" : "Sign in"}
               </button>
             </p>
           </div>
         </Card>
-
-        <p className="text-center text-xs text-muted-foreground mt-8">
-          This is a demo. Use test credentials or Google OAuth to continue.
-        </p>
       </div>
     </div>
   );
