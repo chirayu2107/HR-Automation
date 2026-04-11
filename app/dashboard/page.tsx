@@ -125,16 +125,16 @@ export default function DashboardPage() {
                     hide 
                   />
                   <Tooltip 
-                    cursor={{ fill: 'oklch(var(--primary) / 0.05)' }}
+                    cursor={{ fill: 'rgba(59, 130, 246, 0.1)' }}
                     contentStyle={{ 
-                      backgroundColor: 'oklch(var(--card))', 
+                      backgroundColor: 'rgba(255, 255, 255, 0.8)', 
                       borderRadius: '1rem', 
-                      border: '1px solid oklch(var(--border))',
+                      border: '1px solid rgba(255, 255, 255, 0.2)',
                       backdropFilter: 'blur(20px)',
                       boxShadow: '0 10px 30px rgba(0,0,0,0.1)'
                     }}
                   />
-                  <Bar dataKey="value" fill="#3b82f6" radius={[12, 12, 12, 12]} barSize={40} />
+                  <Bar dataKey="value" fill="#3b82f6" radius={[10, 10, 10,  10]} barSize={40} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
