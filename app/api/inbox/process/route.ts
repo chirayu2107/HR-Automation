@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authConfig } from "@/lib/auth";
-import { getInboxRules, getTemplate, logActivity, incrementRuleMatches } from "@/lib/db";
+import { getInboxRules, getTemplate, logActivity, incrementRuleMatches, updateRuleProcessedTimestamp } from "@/lib/db";
 import { getAuthenticatedClient } from "@/lib/google-apis";
 import { google } from "googleapis";
 
@@ -30,13 +30,35 @@ export async function POST() {
   let processed = 0;
   const errors: string[] = [];
 
-  // Fetch messages from the last 24 hours
-  const since = Math.floor((Date.now() - 24 * 60 * 60 * 1000) / 1000);
+  // Determine the search window
+  // If any rule has NEVER been processed, we do a wider search (last 30 days)
+  // Otherwise, we search from the oldest 'last_processed_at'
+  const rulesWithNoProgress = enabledRules.filter(r => !r.last_processed_at);
+  let query = "";
+  
+  if (rulesWithNoProgress.length > 0) {
+    // For first-time runs, search last 30 days to catch history
+    const thirtyDaysAgo = Math.floor((Date.now() - 30 * 24 * 60 * 60 * 1000) / 1000);
+    query = `after:${thirtyDaysAgo}`;
+  } else {
+    // Find the oldest processed timestamp among enabled rules
+    const timestamps = enabledRules
+      .map(r => r.last_processed_at ? new Date(r.last_processed_at).getTime() : Date.now())
+      .filter(t => !isNaN(t));
+    
+    const oldestTimestamp = Math.min(...timestamps);
+    const since = Math.floor(oldestTimestamp / 1000);
+    query = `after:${since}`;
+  }
+
   const listRes = await gmail.users.messages.list({
     userId: "me",
-    q: `after:${since}`,
-    maxResults: 100,
-  }).catch(() => null);
+    q: query,
+    maxResults: 500, // Increased for historical scans
+  }).catch((err) => {
+    console.error("Gmail List Error:", err);
+    return null;
+  });
 
   const messageIds = listRes?.data.messages?.map((m) => m.id!) ?? [];
 
@@ -148,6 +170,11 @@ export async function POST() {
         errors.push(`Rule "${rule.name}": ${err.message}`);
       }
     }
+  }
+
+  // Update last_processed_at for all enabled rules
+  for (const rule of enabledRules) {
+    await updateRuleProcessedTimestamp(rule.id);
   }
 
   await logActivity(

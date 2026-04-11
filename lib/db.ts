@@ -57,6 +57,7 @@ export interface InboxRule {
   template_id?: string;
   enabled: boolean;
   matches: number;
+  last_processed_at?: string;
   created_at: string;
 }
 
@@ -477,6 +478,17 @@ export async function deleteInboxRule(id: string, userId: string): Promise<void>
   if (error) {
     console.error("DB Error in deleteInboxRule:", error);
     throw error;
+  }
+}
+
+export async function updateRuleProcessedTimestamp(id: string): Promise<void> {
+  const { error } = await supabase
+    .from("inbox_rules")
+    .update({ last_processed_at: new Date().toISOString() })
+    .eq("id", id);
+
+  if (error) {
+    console.error("DB Error in updateRuleProcessedTimestamp:", error);
   }
 }
 

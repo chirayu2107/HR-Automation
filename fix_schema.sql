@@ -39,5 +39,13 @@ BEGIN
     END IF;
 END $$;
 
+-- 6. Add last_processed_at to inbox_rules for incremental scanning
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'inbox_rules' AND column_name = 'last_processed_at') THEN
+        ALTER TABLE inbox_rules ADD COLUMN last_processed_at TIMESTAMP WITH TIME ZONE;
+    END IF;
+END $$;
+
 -- Success message
 SELECT 'Schema updated successfully and RLS disabled. You can now save data!' as status;
