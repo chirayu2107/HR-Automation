@@ -57,6 +57,9 @@
   
   --primary: oklch(0.55 0.2 260);
   --primary-foreground: oklch(1 0 0);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0.01 250);
   
   --secondary: rgba(0, 0, 0, 0.05);
   --secondary-foreground: oklch(0.15 0.01 250);
@@ -88,6 +91,9 @@
   
   --primary: oklch(0.7 0.15 260);
   --primary-foreground: oklch(0.08 0.01 260);
+
+  --popover: oklch(0.15 0.02 260);
+  --popover-foreground: oklch(0.98 0.005 260);
   
   --secondary: rgba(255, 255, 255, 0.05);
   --secondary-foreground: oklch(0.98 0.005 260);
