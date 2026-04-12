@@ -62,7 +62,7 @@ export interface InboxRule {
 }
 
 export interface SheetTrigger {
-  days_before: number;
+  day_offset: number;
   template_id: string;
 }
 
@@ -291,6 +291,34 @@ export async function scheduleEmail(
     throw error;
   }
   return data.id;
+}
+
+export async function checkEmailScheduled(
+  userId: string,
+  templateId: string,
+  recipientEmail: string,
+  date: Date
+): Promise<boolean> {
+  const startOfDay = new Date(date);
+  startOfDay.setHours(0, 0, 0, 0);
+  const endOfDay = new Date(date);
+  endOfDay.setHours(23, 59, 59, 999);
+
+  const { data, error } = await supabase
+    .from("scheduled_emails")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("template_id", templateId)
+    .eq("recipient_email", recipientEmail)
+    .gte("scheduled_for", startOfDay.toISOString())
+    .lte("scheduled_for", endOfDay.toISOString())
+    .maybeSingle();
+
+  if (error) {
+    console.error("DB Error in checkEmailScheduled:", error);
+    return false;
+  }
+  return !!data;
 }
 
 export async function getScheduledEmails(userId: string): Promise<ScheduledEmail[]> {

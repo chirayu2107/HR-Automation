@@ -8,16 +8,20 @@ import {
   getAllSheetConfigs,
   getUserById,
   scheduleEmail,
+  checkEmailScheduled,
 } from "@/lib/db";
 import { getAuthenticatedClient, sendEmail, getSheetData, parseSheetData, interpolateTemplate } from "@/lib/google-apis";
 import { google } from "googleapis";
 
-function daysDiff(target: Date): number {
+function getDayOffset(target: Date): number {
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   const t = new Date(target);
   t.setHours(0, 0, 0, 0);
-  return Math.round((t.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  // Day 0 = now is target date
+  // Day 3 = 3 days after target date
+  // Day -3 = 3 days before target date
+  return Math.round((now.getTime() - t.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 export async function POST(request: NextRequest) {
@@ -91,16 +95,28 @@ export async function POST(request: NextRequest) {
         const targetDate = new Date(dateStr);
         if (isNaN(targetDate.getTime())) continue;
 
-        const daysUntil = daysDiff(targetDate);
+        const dayOffset = getDayOffset(targetDate);
 
         for (const trigger of config.triggers) {
-          if (daysUntil !== trigger.days_before) continue;
+          const triggerOffset = (trigger as any).day_offset !== undefined 
+            ? (trigger as any).day_offset 
+            : -( (trigger as any).days_before || 0 );
+
+          if (dayOffset !== triggerOffset) continue;
+
+          // Check if we already scheduled this email (avoid duplicates)
+          const alreadyScheduled = await checkEmailScheduled(
+            user.id,
+            trigger.template_id,
+            recipientEmail,
+            new Date()
+          );
+
+          if (alreadyScheduled) continue;
 
           const template = await getTemplate(trigger.template_id);
           if (!template) continue;
 
-          // Check if we already scheduled this email (avoid duplicates)
-          // We schedule it for right now so the first part of this cron picks it up
           // Use variables from the sheet row
           const vars: Record<string, string> = { name: recipientName, email: recipientEmail };
           headers.forEach((h: string) => { if (row[h]) vars[h.toLowerCase().replace(/\s+/g, "_")] = String(row[h]); });
@@ -118,7 +134,7 @@ export async function POST(request: NextRequest) {
             user.id,
             "email_scheduled",
             `${config.type === "onboarding" ? "Onboarding" : "Offboarding"} email scheduled`,
-            `To: ${recipientEmail} — ${trigger.days_before} day(s) before ${config.type === "onboarding" ? "joining" : "offboarding"} (${dateStr})`,
+            `To: ${recipientEmail} — Day ${trigger.day_offset} for ${config.type === "onboarding" ? "joining" : "offboarding"} (${dateStr})`,
             "pending"
           );
           scheduledCount++;
