@@ -62,7 +62,7 @@ export interface InboxRule {
 }
 
 export interface SheetTrigger {
-  day_offset: number;
+  days_before: number;
   template_id: string;
 }
 

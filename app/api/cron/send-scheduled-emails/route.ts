@@ -13,15 +13,13 @@ import {
 import { getAuthenticatedClient, sendEmail, getSheetData, parseSheetData, interpolateTemplate } from "@/lib/google-apis";
 import { google } from "googleapis";
 
-function getDayOffset(target: Date): number {
+function daysDiff(target: Date): number {
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   const t = new Date(target);
   t.setHours(0, 0, 0, 0);
-  // Day 0 = now is target date
-  // Day 3 = 3 days after target date
-  // Day -3 = 3 days before target date
-  return Math.round((now.getTime() - t.getTime()) / (1000 * 60 * 60 * 24));
+  // target - now: 0 = today, 1 = 1 day before, 2 = 2 days before
+  return Math.round((t.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 export async function POST(request: NextRequest) {
@@ -95,14 +93,14 @@ export async function POST(request: NextRequest) {
         const targetDate = new Date(dateStr);
         if (isNaN(targetDate.getTime())) continue;
 
-        const dayOffset = getDayOffset(targetDate);
+        const daysUntil = daysDiff(targetDate);
 
         for (const trigger of config.triggers) {
-          const triggerOffset = (trigger as any).day_offset !== undefined 
-            ? (trigger as any).day_offset 
-            : -( (trigger as any).days_before || 0 );
+          const triggerDaysBefore = (trigger as any).days_before !== undefined 
+            ? (trigger as any).days_before 
+            : -( (trigger as any).day_offset || 0 );
 
-          if (dayOffset !== triggerOffset) continue;
+          if (daysUntil !== triggerDaysBefore) continue;
 
           // Check if we already scheduled this email (avoid duplicates)
           const alreadyScheduled = await checkEmailScheduled(
@@ -134,7 +132,7 @@ export async function POST(request: NextRequest) {
             user.id,
             "email_scheduled",
             `${config.type === "onboarding" ? "Onboarding" : "Offboarding"} email scheduled`,
-            `To: ${recipientEmail} — Day ${trigger.day_offset} for ${config.type === "onboarding" ? "joining" : "offboarding"} (${dateStr})`,
+            `To: ${recipientEmail} — ${triggerDaysBefore} day(s) before ${config.type === "onboarding" ? "joining" : "exit"} (${dateStr})`,
             "pending"
           );
           scheduledCount++;

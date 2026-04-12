@@ -5,7 +5,7 @@ import { getSheetConfigs, createSheetConfig } from "@/lib/db";
 import { z } from "zod";
 
 const triggerSchema = z.object({
-  day_offset: z.number().int(),
+  days_before: z.number().int(),
   template_id: z.string().min(1),
 });
 
